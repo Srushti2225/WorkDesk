@@ -293,16 +293,4 @@ The frontend currently has no automated test suite and is verified via `vite bui
 
 ---
 
-## GitHub Setup
 
-Before committing and pushing, verify `git status` so `.env` and any secrets remain excluded (`.gitignore` already ignores `.env`):
-
-```powershell
-git init
-git add .
-git status
-git commit -m "Build WorkDesk multi-tenant help desk"
-git branch -M main
-git remote add origin https://github.com/<your-user>/workdesk.git
-git push -u origin main
-```
