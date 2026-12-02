@@ -393,6 +393,7 @@ body,button,input,select,textarea { font-family: 'Poppins', sans-serif; }
 .registration-code-result span,.registration-code-result small { color: #91a8af; font-size: 12px; }
 .registration-code-result strong { color: #baf47b; font: 700 22px 'Poppins',sans-serif; letter-spacing: 1.5px; }
 .auth-continue { text-decoration: none; }
+.auth-org-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 45px; margin-top: 12px; border: 1px solid rgba(186,222,222,.18); border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 13px; }
 @media (max-width: 700px) { .organization-summary { grid-template-columns: repeat(2,minmax(0,1fr)); } .organization-code { align-items: stretch; flex-direction: column; } }
 @media (max-width: 560px) {
   .details-side { padding: 17px; }

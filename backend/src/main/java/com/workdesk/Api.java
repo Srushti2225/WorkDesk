@@ -30,6 +30,20 @@ record InitialAdminSetupRequest(
     @NotBlank @Size(max = 256) String setupKey
 ) {}
 
+record PublicOrganizationRegistrationRequest(
+    @NotBlank @Size(min = 2, max = 160) String organizationName,
+    @NotBlank @Size(min = 2, max = 100) String adminName,
+    @Email @NotBlank @Size(max = 180) String adminEmail,
+    @NotBlank
+    @Size(min = 8, max = 128)
+    @Pattern(
+        regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,}$",
+        message = "Password must include uppercase, lowercase, a number, a special character, and at least 8 characters."
+    )
+    String password,
+    @NotBlank @Size(min = 8, max = 128) String confirmPassword
+) {}
+
 record EmployeeRegistrationRequest(
     @NotBlank @Size(max = 100) String name,
     @Email @NotBlank String email,

@@ -192,6 +192,7 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<Auth key="login" login={saveUser} />} />
             <Route path="/register" element={<Auth key="register" login={saveUser} register />} />
+            <Route path="/register-organization" element={<Auth key="register-organization" login={saveUser} registerOrg />} />
             <Route path="/setup" element={<Auth key="setup" login={saveUser} setup />} />
             {user ? (
               <>
@@ -255,11 +256,13 @@ export default function App() {
   );
 }
 
-function Auth({ login, register = false, setup = false }) {
+function Auth({ login, register = false, registerOrg = false, setup = false }) {
   const isRegistering = register;
+  const isOrgRegistration = registerOrg;
+  const isAccountCreation = isRegistering || isOrgRegistration || setup;
   const location = useLocation();
   const [error, setError] = useState('');
-  const [message, setMessage] = useState(() => (!register && !setup ? location.state?.message || '' : ''));
+  const [message, setMessage] = useState(() => (!isAccountCreation ? location.state?.message || '' : ''));
   const [busy, setBusy] = useState(false);
   const [setupAvailable, setSetupAvailable] = useState(null);
   const [setupCheckFailed, setSetupCheckFailed] = useState(false);
@@ -268,7 +271,7 @@ function Auth({ login, register = false, setup = false }) {
 
   useEffect(() => {
     setError('');
-    setMessage(!isRegistering && !setup ? location.state?.message || '' : '');
+    setMessage(!isAccountCreation ? location.state?.message || '' : '');
     if (!setup) {
       setSetupResult(null);
     } else {
@@ -278,10 +281,11 @@ function Auth({ login, register = false, setup = false }) {
         .then(({ data }) => setSetupAvailable(data.available))
         .catch(() => setSetupCheckFailed(true));
     }
-  }, [setup, isRegistering, location.state]);
+  }, [setup, isAccountCreation, location.state]);
 
   const submit = async event => {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError('');
     setMessage('');
@@ -296,6 +300,36 @@ function Auth({ login, register = false, setup = false }) {
           setupKey: form.elements.namedItem('setupKey').value
         });
         setSetupResult(data.organization);
+        return;
+      }
+      if (isOrgRegistration) {
+        const organizationName = form.elements.namedItem('organizationName').value.trim();
+        const adminName = form.elements.namedItem('adminName').value.trim();
+        const adminEmail = form.elements.namedItem('adminEmail').value.trim();
+        const password = form.elements.namedItem('password').value;
+        const confirmPassword = form.elements.namedItem('confirmPassword').value;
+        if (organizationName.length < 2) {
+          setError('Organization name must be at least 2 characters.');
+          return;
+        }
+        if (adminName.length < 2) {
+          setError('Admin full name must be at least 2 characters.');
+          return;
+        }
+        if (password !== confirmPassword) {
+          setError('Passwords do not match.');
+          return;
+        }
+        const { data } = await api.post('/auth/register-organization', {
+          organizationName,
+          adminName,
+          adminEmail,
+          password,
+          confirmPassword
+        });
+        localStorage.setItem('token', data.token);
+        login(data.user);
+        navigate('/', { state: { newOrganization: data.organization } });
         return;
       }
       if (isRegistering) {
@@ -386,29 +420,76 @@ function Auth({ login, register = false, setup = false }) {
             </>
           ) : (
             <>
-              <div className="form-eyebrow">{setup ? 'ORGANIZATION SETUP' : 'WELCOME TO WORKDESK'}</div>
+              <div className="form-eyebrow">
+                {setup ? 'ORGANIZATION SETUP' : isOrgRegistration ? 'CREATE WORKSPACE' : 'WELCOME TO WORKDESK'}
+              </div>
               <h2>
-                {setup ? 'Initial Administrator Setup' : isRegistering ? 'Create your account' : 'Welcome back'}
+                {setup
+                  ? 'Initial Administrator Setup'
+                  : isOrgRegistration
+                    ? 'Create a New Organization'
+                    : isRegistering
+                      ? 'Create your account'
+                      : 'Welcome back'}
               </h2>
               <p className="muted">
                 {setup
                   ? 'Create a new organization and its first administrator.'
-                  : isRegistering
-                    ? 'Sign up to get support for your team.'
-                    : 'Sign in with your work email and password.'}
+                  : isOrgRegistration
+                    ? 'Set up your organization workspace and become its first Admin.'
+                    : isRegistering
+                      ? 'Sign up to get support for your team.'
+                      : 'Sign in with your work email and password.'}
               </p>
               {error && <div className="error-box">{error}</div>}
               {message && <div className="success-box">{message}</div>}
+              {isOrgRegistration && (
+                <>
+                  <label>
+                    Organization name
+                    <input
+                      name="organizationName"
+                      placeholder="e.g. Acme Technologies"
+                      required
+                      minLength="2"
+                      maxLength="160"
+                    />
+                  </label>
+                  <label>
+                    Admin full name
+                    <input
+                      name="adminName"
+                      placeholder="e.g. Alex Morgan"
+                      required
+                      minLength="2"
+                      maxLength="100"
+                    />
+                  </label>
+                  <label>
+                    Admin email
+                    <input
+                      name="adminEmail"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="you@company.com"
+                      required
+                      maxLength="180"
+                    />
+                  </label>
+                </>
+              )}
               {(isRegistering || setup) && (
                 <label>
                   Full name
                   <input name="name" placeholder="e.g. Alex Morgan" required maxLength="100" />
                 </label>
               )}
-              <label>
-                Work email
-                <input name="email" type="email" autoComplete="email" placeholder="you@company.com" required />
-              </label>
+              {!isOrgRegistration && (
+                <label>
+                  Work email
+                  <input name="email" type="email" autoComplete="email" placeholder="you@company.com" required />
+                </label>
+              )}
               {setup && (
                 <label>
                   Organization name
@@ -427,24 +508,25 @@ function Auth({ login, register = false, setup = false }) {
                 </label>
               )}
               <label>
-                {setup ? 'Password' : isRegistering ? 'Create password' : 'Password'}
+                {setup ? 'Password' : isAccountCreation ? 'Create password' : 'Password'}
                 <input
                   name="password"
                   type="password"
-                  autoComplete={isRegistering || setup ? 'new-password' : 'current-password'}
-                  minLength={isRegistering || setup ? 8 : undefined}
-                  pattern={isRegistering || setup ? PASSWORD_PATTERN : undefined}
+                  autoComplete={isAccountCreation ? 'new-password' : 'current-password'}
+                  minLength={isAccountCreation ? 8 : undefined}
+                  maxLength={isAccountCreation ? 128 : undefined}
+                  pattern={isAccountCreation ? PASSWORD_PATTERN : undefined}
                   title="At least 8 characters, including uppercase and lowercase letters, a number, and a special character."
-                  placeholder={setup || isRegistering ? 'Create a strong password' : 'Your password'}
+                  placeholder={isAccountCreation ? 'Create a strong password' : 'Your password'}
                   required
                 />
-                {(isRegistering || setup) && (
+                {isAccountCreation && (
                   <small className="password-rules">
                     At least 8 characters, with uppercase, lowercase, number, and special character.
                   </small>
                 )}
               </label>
-              {isRegistering && (
+              {(isRegistering || isOrgRegistration) && (
                 <label>
                   Confirm password
                   <input
@@ -452,6 +534,8 @@ function Auth({ login, register = false, setup = false }) {
                     type="password"
                     autoComplete="new-password"
                     minLength="8"
+                    maxLength="128"
+                    placeholder="Re-enter your password"
                     required
                   />
                 </label>
@@ -481,28 +565,42 @@ function Auth({ login, register = false, setup = false }) {
               )}
               <button className="primary wide" disabled={busy || (setup && setupAvailable !== true)}>
                 {busy
-                  ? 'Please wait…'
+                  ? isOrgRegistration
+                    ? 'Creating organization…'
+                    : 'Please wait…'
                   : setup
                     ? 'Set up administrator'
-                    : isRegistering
-                      ? 'Create employee account'
-                      : 'Sign in'}
+                    : isOrgRegistration
+                      ? 'Create organization'
+                      : isRegistering
+                        ? 'Create employee account'
+                        : 'Sign in'}
                 <ArrowUpRight size={17} />
               </button>
+              {!setup && !isOrgRegistration && !isRegistering && (
+                <Link className="secondary-button wide auth-org-cta" to="/register-organization">
+                  Create a New Organization <ArrowUpRight size={16} />
+                </Link>
+              )}
               {!setup && (
                 <div className="switch-auth setup-link">
-                  {isRegistering ? 'Already have an account?' : 'New to WorkDesk?'}{' '}
-                  <Link to={isRegistering ? '/login' : '/register'}>
-                    {isRegistering ? 'Sign in' : 'Create an employee account'}
+                  {isRegistering || isOrgRegistration ? 'Already have an account?' : 'New to WorkDesk?'}{' '}
+                  <Link to={isRegistering || isOrgRegistration ? '/login' : '/register'}>
+                    {isRegistering || isOrgRegistration ? 'Sign in' : 'Create an employee account'}
                   </Link>
                 </div>
               )}
-              {!setup && (
+              {isRegistering && (
                 <div className="switch-auth setup-link">
-                  Setting up your organization? <Link to="/setup">Create the first admin account</Link>
+                  Starting a new company? <Link to="/register-organization">Create a New Organization</Link>
                 </div>
               )}
-              {!setup && !isRegistering && (
+              {isOrgRegistration && (
+                <div className="switch-auth setup-link">
+                  Joining an existing company? <Link to="/register">Create an employee account</Link>
+                </div>
+              )}
+              {!setup && !isRegistering && !isOrgRegistration && (
                 <div className="secure-line">
                   <span />
                   Your access level is determined by your WorkDesk account.
@@ -517,6 +615,8 @@ function Auth({ login, register = false, setup = false }) {
 }
 
 function Dashboard({ user }) {
+  const location = useLocation();
+  const newOrganization = location.state?.newOrganization || null;
   const [data, setData] = useState(null);
   const [charts, setCharts] = useState(null);
   const [error, setError] = useState('');
@@ -583,6 +683,12 @@ function Dashboard({ user }) {
         )}
       </div>
 
+      {admin && newOrganization && (
+        <div className="success-box">
+          Welcome to WorkDesk! <strong>{newOrganization.name}</strong> is ready. Share registration code{' '}
+          <strong>{newOrganization.registrationCode}</strong> with your employees so they can join.
+        </div>
+      )}
       {error && <div className="error-box">{error}</div>}
 
       <section className="stat-grid">
