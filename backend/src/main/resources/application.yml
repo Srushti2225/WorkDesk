@@ -1,0 +1,21 @@
+spring:
+  config:
+    import: optional:file:../.env[.properties],optional:file:.env[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/workdesk?createDatabaseIfNotExist=true}
+    username: ${DB_USERNAME:workdesk}
+    password: ${DB_PASSWORD:workdesk}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+server:
+  port: ${PORT:8080}
+app:
+  jwt-secret: ${JWT_SECRET:}
+  cors-origin: ${CORS_ORIGIN:http://localhost:5173}
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
