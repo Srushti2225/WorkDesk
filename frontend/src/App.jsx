@@ -490,7 +490,7 @@ function Auth({ login, register = false, setup = false }) {
                 <ArrowUpRight size={17} />
               </button>
               {!setup && (
-                <div className="switch-auth">
+                <div className="switch-auth setup-link">
                   {isRegistering ? 'Already have an account?' : 'New to WorkDesk?'}{' '}
                   <Link to={isRegistering ? '/login' : '/register'}>
                     {isRegistering ? 'Sign in' : 'Create an employee account'}
